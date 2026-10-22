@@ -1,0 +1,39 @@
+name: Ошибка
+description: 'Сбой, несовместимость или неправильное поведение'
+title: '[BUG] '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: 'Не прикладывайте реальные базы, конфиденциальные BCF, SDK DLL и секреты. Скриншоты обезличьте.'
+  - type: input
+    id: version
+    attributes:
+      label: Версия плагина
+      placeholder: '1.2.9.6-FIX3-UI'
+    validations:
+      required: true
+  - type: input
+    id: pilot
+    attributes:
+      label: Версия Pilot-BIM Desktop
+      placeholder: '26.11.0.61894 / 26.19...'
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как воспроизвести
+      description: 'Опишите действия по порядку'
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Ожидаемый и фактический результат
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Текст ошибки (без персональных данных)

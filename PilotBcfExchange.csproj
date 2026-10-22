@@ -1,0 +1,116 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">x64</Platform>
+    <ProjectGuid>{6CE1A630-8AD8-45ED-9D87-168B458BA62A}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>PilotBcfExchange</RootNamespace>
+    <AssemblyName>PilotBcfExchange.ext2</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+    <LangVersion>7.3</LangVersion>
+    <RuntimeIdentifier>win</RuntimeIdentifier>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\x64\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\x64\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Ascon.Pilot.Bim.SDK">
+      <HintPath>References\Ascon.Pilot.Bim.SDK.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Ascon.Pilot.SDK">
+      <HintPath>References\Ascon.Pilot.SDK.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System" />
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Infrastructure\IconLoader.cs" />
+    <Compile Include="Infrastructure\ObjectLoader.cs" />
+    <Compile Include="Models\BcfCamera.cs" />
+    <Compile Include="Models\BcfImportComment.cs" />
+    <Compile Include="Models\BcfImportRow.cs" />
+    <Compile Include="Models\BcfImportTopic.cs" />
+    <Compile Include="Models\IssueRow.cs" />
+    <Compile Include="Models\ModelElementId.cs" />
+    <Compile Include="Models\PilotCommentData.cs" />
+    <Compile Include="Models\PilotIssueData.cs" />
+    <Compile Include="Plugin\BcfToolbarController.cs" />
+    <Compile Include="Plugin\PilotBcfExchangePlugin.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Services\BcfExportService.cs" />
+    <Compile Include="Services\BcfImportReader.cs" />
+    <Compile Include="Services\BcfImportResolver.cs" />
+    <Compile Include="Services\BcfTopicDuplicateDetector.cs" />
+    <Compile Include="Services\BcfRoundtripMetadata.cs" />
+    <Compile Include="Services\MetadataWriter.cs" />
+    <Compile Include="Services\BcfCommentSyncGuard.cs" />
+    <Compile Include="Services\BcfChangeSnapshot.cs" />
+    <Compile Include="Services\BcfTopicChangeDetector.cs" />
+    <Compile Include="Services\BcfTextConflictResolution.cs" />
+    <Compile Include="Services\FocusedSnapshotCaptureService.cs" />
+    <Compile Include="Services\CameraMapper.cs" />
+    <Compile Include="Services\IfcGuidConverter.cs" />
+    <Compile Include="Services\IfcGuidResolver.cs" />
+    <Compile Include="Services\PilotIssueReader.cs" />
+    <Compile Include="Services\PilotIssueImportService.cs" />
+    <Compile Include="Services\PilotImportSceneDataService.cs" />
+    <Compile Include="Services\RemarkDiagnosticService.cs" />
+    <Compile Include="Services\SceneTransformation.cs" />
+    <Compile Include="Services\ViewpointParser.cs" />
+    <Compile Include="UI\ExportWindow.xaml.cs">
+      <DependentUpon>ExportWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UI\ThemeHelper.cs" />
+    <Compile Include="UI\BcfCompareWindow.cs" />
+    <Compile Include="UI\BcfTextResolutionWindow.cs" />
+    <Compile Include="UI\ImportWindow.xaml.cs">
+      <DependentUpon>ImportWindow.xaml</DependentUpon>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="UI\ExportWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="UI\ImportWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\bcf_icon.svg" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

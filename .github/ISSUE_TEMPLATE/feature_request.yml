@@ -1,0 +1,21 @@
+name: Предложение
+description: 'Улучшение Pilot BCF Exchange'
+title: '[FEATURE] '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу требуется решить?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Предлагаемое поведение
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Версии Pilot-BIM и BCF-клиента

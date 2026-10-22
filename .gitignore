@@ -1,0 +1,34 @@
+# Visual Studio / build output
+.vs/
+[Bb]in/
+[Oo]bj/
+[Dd]ist/
+*.user
+*.suo
+*.cache
+*.pdb
+*.log
+*.tmp
+*.bak
+*.zip
+*.7z
+*.rar
+
+# Vendor SDK is supplied locally by the developer, not redistributed
+References/*.dll
+References/*.pdb
+References/*.xml
+
+# Customer/project BCF fixtures must not be committed
+TestData/*.bcf
+TestData/*.bcfzip
+TestData/*.zip
+TestData/*.ifc
+TestData/*.rvt
+TestData/*.pilot*
+
+# User-specific settings
+*.userprefs
+*.DotSettings.user
+__pycache__/
+*.pyc

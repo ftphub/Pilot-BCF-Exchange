@@ -1,0 +1,303 @@
+﻿<Window x:Class="PilotBcfExchange.UI.ImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pilot BCF Exchange — импорт" Height="700" Width="1320"
+        MinHeight="540" MinWidth="980"
+        WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="UiWindowBackground" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="UiPanelBackground" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="UiAlternateRowBackground" Color="#F6F7F9" />
+        <SolidColorBrush x:Key="UiTextBrush" Color="#202124" />
+        <SolidColorBrush x:Key="UiMutedTextBrush" Color="#636974" />
+        <SolidColorBrush x:Key="UiBorderBrush" Color="#D7DAE0" />
+        <SolidColorBrush x:Key="UiButtonBrush" Color="#ECEEF2" />
+        <SolidColorBrush x:Key="UiSelectionBrush" Color="#E9E0F4" />
+        <SolidColorBrush x:Key="UiAccentBrush" Color="#7652A0" />
+        <SolidColorBrush x:Key="UiAccentTextBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="UiDangerBrush" Color="#B94040" />
+        <SolidColorBrush x:Key="UiInputBackground" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="UiDisabledTextBrush" Color="#828997" />
+        <SolidColorBrush x:Key="UiTooltipBackground" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="UiRowHoverBrush" Color="#EDE8F5" />
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        </Style>
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="{DynamicResource UiTooltipBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UiBorderBrush}" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource UiInputBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UiBorderBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource UiTextBrush}" />
+        </Style>
+        <Style x:Key="ChangeSummaryHelpStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="ToolTip" Value="{Binding ChangeDetails}" />
+        </Style>
+        <Style x:Key="IssueTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="ToolTip" Value="{Binding Title}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource UiButtonBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UiBorderBrush}" />
+            <Setter Property="FontFamily" Value="Segoe UI" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="350" />
+            <Setter Property="ToolTipService.ShowDuration" Value="18000" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="8" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              RecognizesAccessKey="True" Margin="{TemplateBinding Padding}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.87" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.73" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.48" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PrimaryActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{DynamicResource UiAccentBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UiAccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource UiAccentTextBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="MinHeight" Value="36" />
+        </Style>
+        <Style x:Key="DangerActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Foreground" Value="{DynamicResource UiDangerBrush}" />
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource UiButtonBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UiBorderBrush}" />
+            <Setter Property="Padding" Value="9,7" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Style.Triggers>
+                <Trigger Property="Content" Value="Создать">
+                    <Setter Property="ToolTip" Value="Отметьте новый Topic для создания замечания в Pilot. Для ранее импортированных Topic эта галочка недоступна; дубликаты не создаются." />
+                </Trigger>
+                <Trigger Property="Content" Value="Комментарии +">
+                    <Setter Property="ToolTip" Value="Отметьте существующее замечание для добавления новых BCF-комментариев с GUID. Если изменений нет либо история небезопасна, выбор не разрешается." />
+                </Trigger>
+                <Trigger Property="Content" Value="Название / описание">
+                    <Setter Property="ToolTip" Value="Отметьте бесконфликтное изменение названия или описания. Если одно поле изменено независимо в Pilot и BCF, обновление блокируется до разрешения конфликта." />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource UiBorderBrush}" />
+            <Setter Property="Padding" Value="6,4" />
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource UiSelectionBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource UiRowHoverBrush}" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource UiSelectionBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource UiTextBrush}" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="350" />
+            <Setter Property="ToolTipService.ShowDuration" Value="18000" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="MarkBox" Width="16" Height="16" CornerRadius="5"
+                                    Background="{DynamicResource UiInputBackground}"
+                                    BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1">
+                                <Path x:Name="Tick" Data="M 3,8 L 6.5,11 L 12.5,4" Stroke="{DynamicResource UiAccentTextBrush}"
+                                      StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Visibility="Collapsed" />
+                            </Border>
+                            <ContentPresenter Margin="6,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="MarkBox" Property="Background" Value="{DynamicResource UiAccentBrush}" />
+                                <Setter TargetName="MarkBox" Property="BorderBrush" Value="{DynamicResource UiAccentBrush}" />
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="MarkBox" Property="Opacity" Value="0.40" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Compact macOS-inspired switch; only changes this extension's UI theme. -->
+        <Style x:Key="ThemeToggleStyle" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid Width="35" Height="21" VerticalAlignment="Center">
+                                <Border x:Name="Track" CornerRadius="11" Background="{DynamicResource UiButtonBrush}"
+                                        BorderBrush="{DynamicResource UiBorderBrush}" BorderThickness="1" />
+                                <Ellipse x:Name="Thumb" Width="15" Height="15" Fill="{DynamicResource UiTextBrush}"
+                                         HorizontalAlignment="Left" Margin="3,0,3,0" />
+                            </Grid>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource UiAccentBrush}" />
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource UiAccentBrush}" />
+                                <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource UiAccentTextBrush}" />
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ChoiceCellHelp0" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+            <Setter Property="ToolTip" Value="Отметьте новый Topic для создания замечания в Pilot. Для ранее импортированных Topic эта галочка недоступна; дубликаты не создаются." />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="350" />
+            <Setter Property="ToolTipService.ShowDuration" Value="18000" />
+        </Style>
+        <Style x:Key="ChoiceCellHelp1" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+            <Setter Property="ToolTip" Value="Отметьте существующее замечание для добавления новых BCF-комментариев с GUID. Если изменений нет либо история небезопасна, выбор не разрешается." />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="350" />
+            <Setter Property="ToolTipService.ShowDuration" Value="18000" />
+        </Style>
+        <Style x:Key="ChoiceCellHelp2" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+            <Setter Property="ToolTip" Value="Отметьте бесконфликтное изменение названия или описания. Если одно поле изменено независимо в Pilot и BCF, обновление блокируется до разрешения конфликта." />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="350" />
+            <Setter Property="ToolTipService.ShowDuration" Value="18000" />
+        </Style>
+    </Window.Resources>
+    <Grid Margin="18,16,18,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="Импорт BCF 2.1 в Pilot-BIM" FontSize="21" FontWeight="SemiBold" />
+            <TextBlock Text="Сравнение BCF 2.1 и безопасная синхронизация. 1.2.9.6 TEST: разрешение текстовых конфликтов с выбором по каждому полю. Статус, камера, виды и IFC-привязка не меняются." Margin="0,4,0,0" Foreground="{DynamicResource UiMutedTextBrush}" />
+            <DockPanel Margin="0,4,0,0">
+                <TextBlock x:Name="VersionText" DockPanel.Dock="Left"
+                           Text="Версия плагина"
+                           FontWeight="SemiBold" Foreground="{DynamicResource UiMutedTextBrush}" />
+                <CheckBox x:Name="DarkThemeToggle" Style="{StaticResource ThemeToggleStyle}" DockPanel.Dock="Right"
+                          Content="Тёмная тема"
+                          ToolTip="Переключает светлое и тёмное оформление окон плагина. Данные Pilot не изменяются."
+                          HorizontalAlignment="Right"
+                          Checked="OnThemeToggleChanged" Unchecked="OnThemeToggleChanged" />
+            </DockPanel>
+            <TextBlock Text="Разработчик: kartashov_ma   •   BCF XML 2.1" Margin="0,2,0,0" FontSize="11" Foreground="{DynamicResource UiMutedTextBrush}" />
+        </StackPanel>
+
+        <DataGrid Background="{DynamicResource UiPanelBackground}"
+                  Foreground="{DynamicResource UiTextBrush}"
+                  BorderBrush="{DynamicResource UiBorderBrush}"
+                  BorderThickness="1" 
+                  RowBackground="{DynamicResource UiPanelBackground}"
+                  AlternatingRowBackground="{DynamicResource UiAlternateRowBackground}"
+                  Grid.Row="1" x:Name="TopicsGrid"
+                  ItemsSource="{Binding Rows}"
+                  AutoGenerateColumns="False"
+                  CanUserAddRows="False"
+                  IsReadOnly="False"
+                  SelectionMode="Extended"
+                  HeadersVisibility="Column"
+                  GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="{DynamicResource UiBorderBrush}"
+                  VerticalGridLinesBrush="{DynamicResource UiBorderBrush}"
+                  RowHeight="32"
+                  ColumnHeaderHeight="38"
+                  FontSize="13"
+                  CanUserResizeRows="False"
+                  HorizontalScrollBarVisibility="Auto">
+            <DataGrid.Columns>
+                <DataGridCheckBoxColumn Header="Создать" CellStyle="{StaticResource ChoiceCellHelp0}" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="75" />
+                <DataGridCheckBoxColumn Header="Комментарии +" CellStyle="{StaticResource ChoiceCellHelp1}" Binding="{Binding IsUpdateSelected, UpdateSourceTrigger=PropertyChanged}" Width="110" />
+                <DataGridCheckBoxColumn Header="Название / описание" CellStyle="{StaticResource ChoiceCellHelp2}" Binding="{Binding IsTextSelected, UpdateSourceTrigger=PropertyChanged}" Width="155" />
+                <DataGridTextColumn Header="Замечание" Binding="{Binding Title}" ElementStyle="{StaticResource IssueTitleStyle}" Width="3*" MinWidth="300" IsReadOnly="True" />
+                <DataGridTextColumn Header="Состояние BCF" Binding="{Binding ChangeStateText}" Width="158" IsReadOnly="True" />
+                <DataGridTextColumn Header="Изменения" Binding="{Binding ChangeSummary}" ElementStyle="{StaticResource ChangeSummaryHelpStyle}" Width="210" IsReadOnly="True" />
+                <DataGridTextColumn Header="Тип BCF" Binding="{Binding TopicType}" Width="150" IsReadOnly="True" Visibility="Collapsed" />
+                <DataGridTextColumn Header="Статус" Binding="{Binding TopicStatus}" Width="120" IsReadOnly="True" Visibility="Collapsed" />
+                <DataGridTextColumn Header="Ответственный" Binding="{Binding AssignedTo}" Width="180" IsReadOnly="True" Visibility="Collapsed" />
+                <DataGridTextColumn Header="Комментарии" Binding="{Binding CommentsCount}" Width="115" IsReadOnly="True" />
+                <DataGridTextColumn Header="IFC GUID" Binding="{Binding IfcGuid}" Width="200" IsReadOnly="True" />
+                <DataGridTextColumn Header="Сопоставление Pilot" Binding="{Binding Match}" Width="230" IsReadOnly="True" />
+                <DataGridTextColumn Header="Тип Pilot" Binding="{Binding PilotType}" Width="150" IsReadOnly="True" Visibility="Collapsed" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="2" Margin="0,12,0,0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <WrapPanel Grid.Row="0" HorizontalAlignment="Left">
+                <TextBlock x:Name="SelectedCountText" Text="Выбрано: 0" VerticalAlignment="Center"
+                           Margin="0,0,18,0" Foreground="{DynamicResource UiMutedTextBrush}" />
+                <Button Content="Выбрать найденные" Click="OnSelectMatched" Padding="12,5" Margin="0,0,6,0"  ToolTip="Отмечает для СОЗДАНИЯ только новые замечания с найденными IFC-объектами. Уже&#10;импортированные Topic не создаются повторно." />
+                <Button Content="Выбрать для синхронизации" Click="OnSelectUpdates" Padding="12,5" Margin="0,0,6,0"  ToolTip="Ставит галочки «Комментарии +» у существующих замечаний, где есть безопасная&#10;синхронизация новых BCF-комментариев." />
+                <Button Content="Выбрать текстовые изменения" Click="OnSelectTextUpdates" Padding="12,5" Margin="0,0,6,0"  ToolTip="Ставит галочки «Название / описание» только для бесконфликтных изменений&#10;текста. При конфликте автоматическое обновление запрещено." />
+                <Button Content="Снять выбор" Click="OnClearSelection" Padding="12,5" Margin="0,0,6,0"  ToolTip="Снимает все галочки: создание, комментарии и обновление текста. Данные Pilot&#10;не меняются." />
+                <Button Content="Сравнить выбранное" Click="OnCompareSelected" Padding="12,5" Margin="0,0,6,0"  ToolTip="Открывает подробности сравнения выбранной СТРОКИ таблицы (щёлкните строку).&#10;Галочка для просмотра не требуется. Окно только для чтения." />
+                <Button x:Name="DetailsButton" Content="Все столбцы" Click="OnToggleDetails" Padding="12,5"  ToolTip="Показывает или скрывает дополнительные сведения: тип BCF, статус,&#10;ответственный, тип Pilot." />
+            </WrapPanel>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                <Button x:Name="ImportButton" Style="{StaticResource PrimaryActionButton}" Content="Создать новые в Pilot" Click="OnImport" Padding="16,6" Margin="0,0,8,0" IsDefault="True"  ToolTip="Создаёт выбранные НОВЫЕ Topic как замечания в Pilot. Уже импортированные&#10;замечания повторно не создаёт." />
+                <Button x:Name="UpdateCommentsButton" Content="Синхронизировать комментарии" Click="OnUpdateComments" Padding="16,6" Margin="0,0,8,0"  ToolTip="Добавляет отсутствующие комментарии BCF с GUID в существующие замечания и&#10;подтверждает контрольный отпечаток комментариев. Не меняет название, статус,&#10;камеру и BIM-привязку." />
+                <Button x:Name="ResolveTextButton" Content="Разрешить текстовый конфликт" Click="OnResolveTextConflict" Padding="16,6" Margin="0,0,8,0" ToolTip="Выберите СТРОКУ замечания с изменённым названием или описанием. Показывает три версии поля и позволяет явно выбрать: оставить Pilot, принять BCF или пропустить. Ничего не переписывает без подтверждения; старые замечания без истории блокируются." />
+                <Button x:Name="UpdateTextButton" Content="Обновить название / описание" Click="OnUpdateText" Padding="16,6" Margin="0,0,8,0"  ToolTip="Переносит в существующие замечания только безопасные изменения названия и&#10;описания. При одновременных правках в Pilot и BCF конфликт блокирует&#10;обновление." />
+                <Button Content="Закрыть" Click="OnClose" Padding="16,6" IsCancel="True"  ToolTip="Закрывает окно импорта/сравнения. Без выполнения команды создания или&#10;синхронизации данные Pilot не меняются." />
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="3" Background="{DynamicResource UiButtonBrush}" CornerRadius="9" Margin="0,12,0,0" Padding="11,9">
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="{DynamicResource UiTextBrush}" Text="Готово к импорту." TextWrapping="Wrap" />
+        </Border>
+    </Grid>
+</Window>
