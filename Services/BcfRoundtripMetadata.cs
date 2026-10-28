@@ -18,6 +18,7 @@ namespace PilotBcfExchange.Services
         private const string Header = "BCF Viewpoint Metadata v1";
         private const string TopicGuidPrefix = "BCF Topic GUID: ";
         private const string SourceDescriptionPrefix = "BCF Source Description: ";
+        private const string PilotDescriptionPrefix = "BCF Pilot Description: ";
         private const string SourceAuthorPrefix = "BCF Source Author: ";
         private const string SourceStatusPrefix = "BCF Source Status: ";
         private const string Selection = "BCF Selected IFC GUIDs: ";
@@ -37,6 +38,7 @@ namespace PilotBcfExchange.Services
                        .Select(x => x.Key + "=" + x.Value.Replace(";", string.Empty).Replace("\r", string.Empty).Replace("\n", string.Empty))) + "\r\n" +
                    DefaultVisibility + (topic.DefaultVisibility ? "true" : "false") + "\r\n" +
                    SourceDescriptionPrefix + Base64(topic.Description) + "\r\n" +
+                   PilotDescriptionPrefix + Base64(topic.Description) + "\r\n" +
                    SourceAuthorPrefix + Base64(topic.CreationAuthor) + "\r\n" +
                    SourceStatusPrefix + Base64(topic.TopicStatus) + "\r\n" + BcfChangeSnapshot.Serialize(topic);
         }
@@ -64,6 +66,7 @@ namespace PilotBcfExchange.Services
 
             issue.RawBcfMetadata = text;
             var lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+            string currentPilotDescription = null;
             foreach (var line in lines)
             {
                 if (line.StartsWith(TopicGuidPrefix, StringComparison.Ordinal))
@@ -140,6 +143,10 @@ namespace PilotBcfExchange.Services
                         issue.SourceBcfDescription = decoded;
                     }
                 }
+                else if (line.StartsWith(PilotDescriptionPrefix, StringComparison.Ordinal))
+                {
+                    currentPilotDescription = FromBase64(line.Substring(PilotDescriptionPrefix.Length));
+                }
                 else if (line.StartsWith(SourceAuthorPrefix, StringComparison.Ordinal))
                 {
                     var decoded = FromBase64(line.Substring(SourceAuthorPrefix.Length));
@@ -153,7 +160,23 @@ namespace PilotBcfExchange.Services
                         issue.SourceBcfStatus = decoded;
                 }
             }
+            // Old FIX3 records did not have a separate local-description value.
+            // In that case their original BCF description is the only known safe
+            // starting value. Never confuse the native 'description' (title) with it.
+            issue.LocalDescription = currentPilotDescription ?? issue.SourceBcfDescription ?? string.Empty;
             return true;
+        }
+
+        // Acknowledge or accept an incoming BCF description independently of
+        // the original baseline and without changing the Pilot remark title.
+        public static string WithPilotDescription(string original, string description)
+        {
+            if (string.IsNullOrWhiteSpace(original) || !original.Contains(Header))
+                throw new InvalidOperationException("Нет серверных BCF-метаданных для описания.");
+            var lines = original.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None).ToList();
+            lines.RemoveAll(x => x.StartsWith(PilotDescriptionPrefix, StringComparison.Ordinal));
+            lines.Add(PilotDescriptionPrefix + Base64(description));
+            return string.Join("\r\n", lines).TrimEnd('\r', '\n');
         }
 
         // Keep original metadata bytes/lines, including topic, IFC selection, camera and all

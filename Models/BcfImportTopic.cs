@@ -31,6 +31,9 @@ namespace PilotBcfExchange.Models
         public bool HasSourceVisibility { get; set; }
         public byte[] Snapshot { get; set; }
         public string SourceFolder { get; set; }
+        public string SourceFormatVersion { get; set; }
+        public int SourceViewpointCount { get; set; }
+        public bool HasUnsupportedOrthogonalCamera { get; set; }
         internal BcfCamera SourceCamera { get; set; }
 
         public Guid PilotElementId { get; set; }

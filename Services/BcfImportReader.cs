@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -16,6 +16,7 @@ namespace PilotBcfExchange.Services
             var result = new List<BcfImportTopic>();
             using (var archive = ZipFile.OpenRead(filePath))
             {
+                var format = BcfXmlVersionDetector.Detect(archive);
                 var markupEntries = archive.Entries
                     .Where(x => x.FullName.EndsWith("markup.bcf", StringComparison.OrdinalIgnoreCase))
                     .OrderBy(x => x.FullName)
@@ -30,6 +31,7 @@ namespace PilotBcfExchange.Services
                         continue;
 
                     var topic = new BcfImportTopic();
+                    topic.SourceFormatVersion = format == BcfXmlVersion.V30 ? "3.0" : "2.1";
                     topic.SourceFolder = folder;
                     topic.TopicGuid = ParseGuid((string)topicElement.Attribute("Guid"));
                     topic.TopicType = Attribute(topicElement, "TopicType");
@@ -51,10 +53,15 @@ namespace PilotBcfExchange.Services
                             topic.Comments.Add(comment);
                     }
 
-                    var viewpointName = Descendants(markup, "Viewpoints")
-                        .Select(x => ElementValue(x, "Viewpoint"))
+                    // BCF 2.1: Markup/Viewpoints (one per viewpoint)
+                    // BCF 3.0: Markup/Topic/Viewpoints/ViewPoint (nested collection)
+                    var viewRefs = format == BcfXmlVersion.V30
+                        ? markup.Descendants().Where(x => x.Name.LocalName == "ViewPoint").ToList()
+                        : Descendants(markup, "Viewpoints").ToList();
+                    topic.SourceViewpointCount = viewRefs.Count;
+                    var viewpointName = viewRefs.Select(x => ElementValue(x, "Viewpoint"))
                         .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
-                    if (string.IsNullOrWhiteSpace(viewpointName))
+                    if (string.IsNullOrWhiteSpace(viewpointName) && format == BcfXmlVersion.V21)
                         viewpointName = "viewpoint.bcfv";
 
                     var viewpointEntry = FindEntry(archive, Combine(folder, viewpointName));
@@ -112,9 +119,12 @@ namespace PilotBcfExchange.Services
                         // она имеет приоритет перед FitToView, чтобы исходный ракурс Renga
                         // не терялся и не заменялся автоматически выбранной стороной объекта.
                         topic.SourceCamera = ReadPerspectiveCamera(viewpoint);
+                        if (topic.SourceCamera == null &&
+                            Descendants(viewpoint, "OrthogonalCamera").Any())
+                            topic.HasUnsupportedOrthogonalCamera = true;
                     }
 
-                    var snapshotName = Descendants(markup, "Viewpoints")
+                    var snapshotName = viewRefs
                         .Select(x => ElementValue(x, "Snapshot"))
                         .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
                     if (!string.IsNullOrWhiteSpace(snapshotName))

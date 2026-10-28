@@ -68,8 +68,8 @@ namespace PilotBcfExchange.Services
             result.DuplicateTopics = topicList.Count - topicsToCreate.Count;
 
             // Пространственные данные Pilot подготавливаем до создания объектов базы.
-            // Если placement получить невозможно, замечание создаётся без BIM-привязки:
-            // создание bimObjectId без placement ранее приводило к ошибкам RemarksViewModel и рендера.
+            // Если placement получить невозможно, импорт будет отклонён ДО записи:
+            // создание BIM-замечаний без корректной привязки вызывало ошибку в Pilot 26.19.
             if (_modelViewer != null && _modelStorage != null)
             {
                 var sceneService = new PilotImportSceneDataService(_modelViewer, _modelStorage, _modelVersion);
@@ -82,6 +82,24 @@ namespace PilotBcfExchange.Services
             {
                 try
                 {
+                    // Final server-side safety gate: do NOT create Pilot BIM remarks
+                    // if the BCF lacks an IFC object, the element cannot be matched,
+                    // or native Pilot placement could not be prepared. A 26.19
+                    // RemarksViewModel NullReferenceException was reproduced for
+                    // deliberately unlinked BCF 3.0 test topics.
+                    if (_modelViewer == null || _modelStorage == null ||
+                        !topic.ObjectMatched || topic.PilotElementId == Guid.Empty ||
+                        topic.ModelPartId == Guid.Empty ||
+                        topic.PilotElementVersion == default(DateTime) ||
+                        string.IsNullOrWhiteSpace(topic.PilotPlacementXml))
+                    {
+                        result.SkippedTopics++;
+                        result.Warnings.Add("«" + topic.Title +
+                            "»: создание запрещено: IFC-элемент не сопоставлен или отсутствует " +
+                            "native placement Pilot. Ничего не записано в базу.");
+                        continue;
+                    }
+
                     if (topic.RemarksFolderId == Guid.Empty)
                     {
                         result.SkippedTopics++;
@@ -95,6 +113,20 @@ namespace PilotBcfExchange.Services
                     {
                         result.SkippedTopics++;
                         result.Warnings.Add("«" + topic.Title + "»: в конфигурации отсутствует bim_modelIssue.");
+                        continue;
+                    }
+
+                    // Creating an issue without a valid child viewpoint or required
+                    // spatial attributes can also leave a corrupt renderable record.
+                    if (_repository.GetType("bim_viewPoint") == null ||
+                        !HasAttribute(type, "bimObjectId") ||
+                        !HasAttribute(type, "bimObjectVersion") ||
+                        !HasAttribute(type, "placement"))
+                    {
+                        result.SkippedTopics++;
+                        result.Warnings.Add("«" + topic.Title +
+                            "»: в конфигурации отсутствует тип bim_viewPoint или " +
+                            "обязательные BIM-атрибуты. Создание отменено.");
                         continue;
                     }
 
@@ -141,11 +173,7 @@ namespace PilotBcfExchange.Services
                         SetIfPresent(builder, type, "placement", topic.PilotPlacementXml);
                         linkPrepared = true;
                     }
-                    else if (topic.ObjectMatched)
-                    {
-                        result.Warnings.Add("«" + topic.Title + "»: IFC-объект найден, но native placement Pilot не подготовлен; " +
-                                            "замечание создано без BIM-привязки для защиты рендера.");
-                    }
+
 
                     var responsible = ResolvePersonPosition(topic.AssignedTo);
                     if (responsible != 0)
@@ -221,7 +249,9 @@ namespace PilotBcfExchange.Services
                 return result;
 
             var read = await new PilotIssueReader(_repository, _messagesRepository)
-                .LoadAsync(_modelViewer.ModelId).ConfigureAwait(false);
+                .LoadForTopicsAsync(_modelViewer.ModelId,
+                    new HashSet<Guid>(requested.Where(x => x.TopicGuid != Guid.Empty).Select(x => x.TopicGuid)))
+                .ConfigureAwait(false);
             var byId = read.Issues.ToDictionary(x => x.Id);
             var processedTopics = new HashSet<Guid>();
             foreach (var topic in requested)
@@ -348,11 +378,15 @@ namespace PilotBcfExchange.Services
         {
             var result = new PilotTextUpdateResult();
             if (_modelViewer == null || topics == null) return result;
+            var requested = topics.ToList();
+            if (requested.Count == 0) return result;
             var read = await new PilotIssueReader(_repository, _messagesRepository)
-                .LoadAsync(_modelViewer.ModelId).ConfigureAwait(false);
+                .LoadForTopicsAsync(_modelViewer.ModelId,
+                    new HashSet<Guid>(requested.Where(x => x.TopicGuid != Guid.Empty).Select(x => x.TopicGuid)))
+                .ConfigureAwait(false);
             var issues = read.Issues.ToDictionary(x => x.Id);
             var seen = new HashSet<Guid>();
-            foreach (var topic in topics)
+            foreach (var topic in requested)
             {
                 try
                 {
@@ -422,7 +456,8 @@ namespace PilotBcfExchange.Services
             if (_modelViewer == null || request == null || request.Topic == null)
                 throw new InvalidOperationException("Нет выбранного замечания для разрешения конфликта.");
             var read = await new PilotIssueReader(_repository, _messagesRepository)
-                .LoadAsync(_modelViewer.ModelId).ConfigureAwait(false);
+                .LoadForTopicsAsync(_modelViewer.ModelId,
+                    new HashSet<Guid> { request.Topic.TopicGuid }).ConfigureAwait(false);
             var existing = read.Issues.FirstOrDefault(x => x.Id == request.Topic.ExistingPilotIssueId);
             BcfTextConflictResolution.Validate(request, existing);
             var source = await _loader.LoadAsync(existing.Id).ConfigureAwait(false);
@@ -446,15 +481,15 @@ namespace PilotBcfExchange.Services
                     !BcfTextConflictResolution.Same(Convert.ToString(actualTitle), existing.Title))
                     throw new InvalidOperationException("Название изменилось после сравнения. Повторите импорт.");
             }
-            if (request.DescriptionChoice != TextResolutionChoice.Skip)
+            if (request.DescriptionChoice != TextResolutionChoice.Skip && supported.Contains("annotation"))
             {
-                if (!supported.Contains("annotation"))
-                    throw new InvalidOperationException("Нет атрибута описания annotation.");
                 object actualDescription;
                 if (!source.Attributes.TryGetValue("annotation", out actualDescription) ||
                     !BcfTextConflictResolution.Same(Convert.ToString(actualDescription), existing.LocalDescription))
                     throw new InvalidOperationException("Описание изменилось после сравнения. Повторите импорт.");
             }
+            // Without annotation the current Pilot description is held inside
+            // bcf_exchange_metadata; the exact metadata comparison above protects it.
             var applyTitle = request.TitleChoice != TextResolutionChoice.Skip;
             var applyDescription = request.DescriptionChoice != TextResolutionChoice.Skip;
             var writeTitle = request.TitleChoice == TextResolutionChoice.AcceptBcf &&

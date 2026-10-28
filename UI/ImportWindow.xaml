@@ -199,6 +199,12 @@
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             <Setter Property="ToolTipService.InitialShowDelay" Value="350" />
             <Setter Property="ToolTipService.ShowDuration" Value="18000" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CanCreate}" Value="False">
+                    <Setter Property="IsEnabled" Value="False" />
+                    <Setter Property="ToolTip" Value="Создание заблокировано: для BIM-замечания нет подтверждённой IFC-привязки или такой BCF Topic уже импортирован. Просмотр и сравнение файла доступны." />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="ChoiceCellHelp1" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
             <Setter Property="ToolTip" Value="Отметьте существующее замечание для добавления новых BCF-комментариев с GUID. Если изменений нет либо история небезопасна, выбор не разрешается." />
@@ -222,8 +228,8 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
-            <TextBlock Text="Импорт BCF 2.1 в Pilot-BIM" FontSize="21" FontWeight="SemiBold" />
-            <TextBlock Text="Сравнение BCF 2.1 и безопасная синхронизация. 1.2.9.6 TEST: разрешение текстовых конфликтов с выбором по каждому полю. Статус, камера, виды и IFC-привязка не меняются." Margin="0,4,0,0" Foreground="{DynamicResource UiMutedTextBrush}" />
+            <TextBlock Text="Импорт BCF 2.1 / 3.0 в Pilot-BIM" FontSize="21" FontWeight="SemiBold" />
+            <TextBlock Text="BCF XML 2.1 / 3.0 · новые замечания, комментарии и безопасное обновление текста. Статусы, камеры и IFC-привязки существующих замечаний не изменяются." Margin="0,4,0,0" Foreground="{DynamicResource UiMutedTextBrush}" />
             <DockPanel Margin="0,4,0,0">
                 <TextBlock x:Name="VersionText" DockPanel.Dock="Left"
                            Text="Версия плагина"
@@ -235,6 +241,14 @@
                           Checked="OnThemeToggleChanged" Unchecked="OnThemeToggleChanged" />
             </DockPanel>
             <TextBlock Text="Разработчик: kartashov_ma   •   BCF XML 2.1" Margin="0,2,0,0" FontSize="11" Foreground="{DynamicResource UiMutedTextBrush}" />
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
+                <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="0,0,9,0" Foreground="{DynamicResource UiMutedTextBrush}" />
+                <TextBox x:Name="FilterTextBox" Width="360" MinHeight="29" Padding="8,4"
+                         VerticalContentAlignment="Center" TextChanged="OnFilterChanged"
+                         ToolTip="Поиск по названиям, состоянию и другим данным. Галочки в скрытых строках сохраняются; общее число выбранных строк отображается ниже." />
+                <TextBlock Text="  ·  Фильтр применяется без запроса к серверу" FontSize="11"
+                           VerticalAlignment="Center" Foreground="{DynamicResource UiMutedTextBrush}" />
+            </StackPanel>
         </StackPanel>
 
         <DataGrid Background="{DynamicResource UiPanelBackground}"
@@ -268,8 +282,8 @@
                 <DataGridTextColumn Header="Тип BCF" Binding="{Binding TopicType}" Width="150" IsReadOnly="True" Visibility="Collapsed" />
                 <DataGridTextColumn Header="Статус" Binding="{Binding TopicStatus}" Width="120" IsReadOnly="True" Visibility="Collapsed" />
                 <DataGridTextColumn Header="Ответственный" Binding="{Binding AssignedTo}" Width="180" IsReadOnly="True" Visibility="Collapsed" />
-                <DataGridTextColumn Header="Комментарии" Binding="{Binding CommentsCount}" Width="115" IsReadOnly="True" />
-                <DataGridTextColumn Header="IFC GUID" Binding="{Binding IfcGuid}" Width="200" IsReadOnly="True" />
+                <DataGridTextColumn Header="Комментарии" Binding="{Binding CommentsCount}" Width="115" IsReadOnly="True" Visibility="Collapsed" />
+                <DataGridTextColumn Header="IFC GUID" Binding="{Binding IfcGuid}" Width="200" IsReadOnly="True" Visibility="Collapsed" />
                 <DataGridTextColumn Header="Сопоставление Pilot" Binding="{Binding Match}" Width="230" IsReadOnly="True" />
                 <DataGridTextColumn Header="Тип Pilot" Binding="{Binding PilotType}" Width="150" IsReadOnly="True" Visibility="Collapsed" />
             </DataGrid.Columns>
@@ -280,9 +294,9 @@
             <WrapPanel Grid.Row="0" HorizontalAlignment="Left">
                 <TextBlock x:Name="SelectedCountText" Text="Выбрано: 0" VerticalAlignment="Center"
                            Margin="0,0,18,0" Foreground="{DynamicResource UiMutedTextBrush}" />
-                <Button Content="Выбрать найденные" Click="OnSelectMatched" Padding="12,5" Margin="0,0,6,0"  ToolTip="Отмечает для СОЗДАНИЯ только новые замечания с найденными IFC-объектами. Уже&#10;импортированные Topic не создаются повторно." />
-                <Button Content="Выбрать для синхронизации" Click="OnSelectUpdates" Padding="12,5" Margin="0,0,6,0"  ToolTip="Ставит галочки «Комментарии +» у существующих замечаний, где есть безопасная&#10;синхронизация новых BCF-комментариев." />
-                <Button Content="Выбрать текстовые изменения" Click="OnSelectTextUpdates" Padding="12,5" Margin="0,0,6,0"  ToolTip="Ставит галочки «Название / описание» только для бесконфликтных изменений&#10;текста. При конфликте автоматическое обновление запрещено." />
+                <Button Content="Выбрать новые" Click="OnSelectMatched" Padding="12,5" Margin="0,0,6,0"  ToolTip="Отмечает для СОЗДАНИЯ только новые замечания с найденными IFC-объектами. Уже&#10;импортированные Topic не создаются повторно." />
+                <Button Content="Новые комментарии" Click="OnSelectUpdates" Padding="12,5" Margin="0,0,6,0"  ToolTip="Ставит галочки «Комментарии +» у существующих замечаний, где есть безопасная&#10;синхронизация новых BCF-комментариев." />
+                <Button Content="Изменения текста" Click="OnSelectTextUpdates" Padding="12,5" Margin="0,0,6,0"  ToolTip="Ставит галочки «Название / описание» только для бесконфликтных изменений&#10;текста. При конфликте автоматическое обновление запрещено." />
                 <Button Content="Снять выбор" Click="OnClearSelection" Padding="12,5" Margin="0,0,6,0"  ToolTip="Снимает все галочки: создание, комментарии и обновление текста. Данные Pilot&#10;не меняются." />
                 <Button Content="Сравнить выбранное" Click="OnCompareSelected" Padding="12,5" Margin="0,0,6,0"  ToolTip="Открывает подробности сравнения выбранной СТРОКИ таблицы (щёлкните строку).&#10;Галочка для просмотра не требуется. Окно только для чтения." />
                 <Button x:Name="DetailsButton" Content="Все столбцы" Click="OnToggleDetails" Padding="12,5"  ToolTip="Показывает или скрывает дополнительные сведения: тип BCF, статус,&#10;ответственный, тип Pilot." />

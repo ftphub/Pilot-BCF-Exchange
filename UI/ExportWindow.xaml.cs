@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Data;
 using System.Windows.Threading;
 using Ascon.Pilot.Bim.SDK.ModelStorage;
 using Ascon.Pilot.Bim.SDK.ModelViewer;
@@ -43,8 +44,8 @@ namespace PilotBcfExchange.UI
             // Используем версию фактически загруженной DLL, а не текстовый номер окна.
             var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
             var versionText = version == null ? "не определена" : version.ToString();
-            VersionText.Text = "Версия плагина: " + versionText + "  •  FIX3 UI";
-            Title = "Pilot BCF Exchange " + versionText + " (FIX3 UI)";
+            VersionText.Text = "Версия плагина: " + versionText + "  •  BCF XML 2.1 / 3.0";
+            Title = "Pilot BCF Exchange " + versionText;
             DarkThemeToggle.IsChecked = ThemeHelper.IsDark();
             ThemeHelper.Apply(this, DarkThemeToggle.IsChecked == true, false);
 
@@ -108,6 +109,35 @@ namespace PilotBcfExchange.UI
             }
         }
 
+
+        private void OnFilterChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            if (Rows == null) return;
+            var text = (FilterTextBox.Text ?? string.Empty).Trim();
+            var view = CollectionViewSource.GetDefaultView(Rows);
+            if (view == null) return;
+            view.Filter = item =>
+            {
+                var row = item as IssueRow;
+                return row != null && (text.Length == 0 ||
+                    ContainsText(row.Title, text) || ContainsText(row.Status, text) ||
+                    ContainsText(row.Author, text) || ContainsText(row.AssignedTo, text));
+            };
+            view.Refresh();
+            UpdateSelectionSummary();
+        }
+
+        private static bool ContainsText(string value, string fragment)
+        {
+            return !string.IsNullOrEmpty(value) &&
+                value.IndexOf(fragment, StringComparison.CurrentCultureIgnoreCase) >= 0;
+        }
+
+        private IEnumerable<IssueRow> VisibleRows()
+        {
+            return IssuesGrid.Items.Cast<object>().OfType<IssueRow>();
+        }
+
         // Показываем второстепенные данные только по запросу, чтобы заголовки были читаемыми.
         private void OnToggleDetails(object sender, RoutedEventArgs e)
         {
@@ -128,12 +158,13 @@ namespace PilotBcfExchange.UI
 
         private void UpdateSelectionSummary()
         {
-            SelectedCountText.Text = "Выбрано: " + Rows.Count(x => x.IsSelected) + " из " + Rows.Count;
+            SelectedCountText.Text = "Выбрано: " + Rows.Count(x => x.IsSelected) + " из " + Rows.Count +
+                " · показано: " + VisibleRows().Count();
         }
 
         private void OnSelectAll(object sender, RoutedEventArgs e)
         {
-            foreach (var row in Rows)
+            foreach (var row in VisibleRows())
                 row.IsSelected = true;
         }
 
@@ -432,10 +463,11 @@ namespace PilotBcfExchange.UI
                 return;
             }
 
+            var exportFormat = Format30Radio.IsChecked == true ? BcfXmlVersion.V30 : BcfXmlVersion.V21;
             var dialog = new SaveFileDialog
             {
-                Title = "Экспорт замечаний в BCF",
-                Filter = "BCF 2.1 (*.bcf)|*.bcf|BCF ZIP (*.bcfzip)|*.bcfzip",
+                Title = "Экспорт замечаний в BCF " + (exportFormat == BcfXmlVersion.V30 ? "3.0" : "2.1"),
+                Filter = "BCF XML (*.bcf)|*.bcf|BCF ZIP (*.bcfzip)|*.bcfzip",
                 DefaultExt = ".bcf",
                 AddExtension = true,
                 FileName = MakeSafeFileName(_projectName) + "_замечания.bcf"
@@ -464,13 +496,14 @@ namespace PilotBcfExchange.UI
                     _projectName,
                     selected,
                     focusedSnapshots.Snapshots,
-                    currentSnapshot);
+                    currentSnapshot,
+                    exportFormat);
 
                 foreach (var warning in focusedSnapshots.Warnings)
                     result.Warnings.Add(warning);
 
                 var summary = new StringBuilder();
-                summary.AppendLine("BCF успешно создан:");
+                summary.AppendLine("BCF " + (exportFormat == BcfXmlVersion.V30 ? "3.0" : "2.1") + " успешно создан:");
                 summary.AppendLine(dialog.FileName);
                 summary.AppendLine();
                 summary.AppendLine("Замечаний: " + result.ExportedTopics);
@@ -517,7 +550,8 @@ namespace PilotBcfExchange.UI
                 Directory.CreateDirectory(directory);
                 var path = Path.Combine(directory,
                     "Import_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".log");
-                File.WriteAllText(path, "Pilot BCF Exchange 1.2.9.1 TEST DIAG — import diagnostics" +
+                var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+                File.WriteAllText(path, "Pilot BCF Exchange " + version + " — import diagnostics" +
                     Environment.NewLine, Encoding.UTF8);
                 return path;
             }
@@ -569,10 +603,23 @@ namespace PilotBcfExchange.UI
                 var fileName = dialog.FileName;
                 ImportStep(importLogPath, watch, "BCF_READ_BEGIN");
                 var topics = await Task.Run(() => new BcfImportReader().Read(fileName).ToList());
-                ImportStep(importLogPath, watch, "BCF_READ_DONE topics=" + topics.Count);
+                ImportStep(importLogPath, watch, "BCF_READ_DONE topics=" + topics.Count +
+                    " format=" + (topics.Count > 0 ? topics[0].SourceFormatVersion : "n/a"));
+                if (topics.Any(t => t.HasUnsupportedOrthogonalCamera))
+                    MessageBox.Show("В BCF обнаружен ортогональный вид. " +
+                        "Эта версия сохраняет выбранные IFC-объекты и комментарии, но не переносит ортогональную камеру. " +
+                        "Для точного переноса ракурса сохраните исходный BCF.",
+                        "Pilot BCF Exchange · камера", MessageBoxButton.OK, MessageBoxImage.Warning);
+                if (topics.Any(t => t.SourceViewpointCount > 1))
+                {
+                    MessageBox.Show("В BCF есть замечания с несколькими Viewpoint. " +
+                        "В этой тестовой версии обрабатывается только первый вид каждого замечания. " +
+                        "Остальные виды не переносятся. Не используйте экспорт для архивирования таких BCF без исходного файла.",
+                        "Pilot BCF Exchange · BCF 3.0", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
                 if (topics.Count == 0)
                 {
-                    MessageBox.Show("В выбранном файле не найдено замечаний BCF 2.1.",
+                    MessageBox.Show("В выбранном файле не найдено замечаний BCF 2.1/3.0.",
                         "Pilot BCF Exchange", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
@@ -625,11 +672,20 @@ namespace PilotBcfExchange.UI
                 importWindow.ShowDialog();
                 ImportStep(importLogPath, watch, "IMPORT_WINDOW_CLOSED");
 
-                // ReloadAsync имеет защиту _isBusy; поэтому перед вызовом снимаем её.
-                SetBusy(false, "Обновление списка замечаний...");
-                ImportStep(importLogPath, watch, "RELOAD_BEGIN");
-                await ReloadAsync();
-                ImportStep(importLogPath, watch, "RELOAD_DONE");
+                // No writes -> the list is still current and a full reload would
+                // only generate ~10 seconds of unnecessary server traffic.
+                if (importWindow.HasWriteAttempt)
+                {
+                    SetBusy(false, "Обновление списка замечаний...");
+                    ImportStep(importLogPath, watch, "RELOAD_BEGIN");
+                    await ReloadAsync();
+                    ImportStep(importLogPath, watch, "RELOAD_DONE");
+                }
+                else
+                {
+                    ImportStep(importLogPath, watch, "RELOAD_SKIPPED (no write attempted)");
+                    StatusText.Text = "BCF проверен. Изменений Pilot не выполнялось.";
+                }
             }
             catch (Exception ex)
             {

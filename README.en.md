@@ -1,13 +1,14 @@
-# Pilot BCF Exchange
+# Pilot BCF Exchange 1.3.0
 
-A **Pilot-BIM Desktop extension** for importing, exporting, and comparing BIM issues in **BCF XML 2.1** files. Created by `kartashov_ma` using C#, WPF, .NET Framework 4.7.2, and the Pilot SDK.
+A Windows C#/WPF plugin for file-based BIM Collaboration Format issue exchange in Pilot-BIM. Author: **kartashov_ma**.
 
-**Current source snapshot:** `1.2.9.6-FIX3-UI` (**TEST**).
+**Tested host:** Pilot-BIM 26.19.0.65157 (RC3 was tested by the user). The final 1.3.0 packaging retains the tested functional implementation, with release labels and docs updated.
 
-Key features: BCF 2.1 export/import, IFC GUID matching, duplicate Topic GUID detection, adding new comments without duplicates when metadata history is reliable, safe title/description updates, interactive three-way text-conflict resolution, and a light/dark UI theme.
+- BCF XML **2.1**: the primary tested format (import/export, IFC mapping, duplicate prevention, comment synchronization, text conflict resolution).
+- BCF XML **3.0**: **experimental** file import/export; its full cross-application round trip with matched model elements is not yet verified. No HTTP-based BCF API 3.0 support.
+- Import of issues without a verified IFC model mapping is prevented to protect Pilot-BIM 26.19's model viewer.
+- Light/dark themes, searchable issue tables, explicit delete/diagnose/cleanup actions.
 
-**Known gaps:** automatic status/assignee synchronization, full multiple-viewpoint and visibility synchronization, and BCF 3.0 support. Pilot-BIM **26.11** was user-tested; **26.19 has not yet been verified**.
+Build with Visual Studio, .NET Framework 4.7.2, `Release | x64`, and installed Pilot-BIM 26.19 SDK DLLs (resolved automatically via the project file). Run `build-release.cmd` on Windows to create a binary distribution ZIP in `dist/`. No proprietary ASCON SDK binaries or prebuilt plugin DLL are included in this source archive.
 
-**Source only.** SDK vendor DLLs are not redistributed. Place `Ascon.Pilot.SDK.dll` and `Ascon.Pilot.Bim.SDK.dll` from the official SDK in `References/`, then build on Windows with `Release | x64` and .NET Framework 4.7.2. See [installation](docs/INSTALL_RU.md), [user guide (Russian)](docs/USER_GUIDE_RU.md) and [compatibility](docs/COMPATIBILITY_RU.md).
-
-Before database changes, create backups and use a test environment. No open-source license has been selected; see [LICENSE](LICENSE).
+See the [Russian user guide](docs/USER_GUIDE_RU.md), [installation](docs/INSTALL_RU.md), and [release qualification](docs/QA_RELEASE_RU.md). This is an independent project, not an official ASCON product. Refer to [LICENSE](LICENSE).

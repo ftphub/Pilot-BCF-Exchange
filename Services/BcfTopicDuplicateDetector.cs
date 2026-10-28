@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -32,7 +32,8 @@ namespace PilotBcfExchange.Services
             if (topicList.Count == 0)
                 return;
 
-            var existing = await _issueReader.LoadAsync(modelId).ConfigureAwait(false);
+            var existing = await _issueReader.LoadForTopicsAsync(modelId,
+                new HashSet<Guid>(topicList.Where(x => x.TopicGuid != Guid.Empty).Select(x => x.TopicGuid))).ConfigureAwait(false);
             var index = new Dictionary<Guid, PilotIssueData>();
 
             foreach (var issue in existing.Issues)

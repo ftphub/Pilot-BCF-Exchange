@@ -39,7 +39,21 @@ namespace PilotBcfExchange.Services
             _stateTitles = LoadStateTitles(repository);
         }
 
-        public async Task<PilotIssueReadResult> LoadAsync(Guid modelId)
+        public Task<PilotIssueReadResult> LoadAsync(Guid modelId)
+        {
+            return LoadCoreAsync(modelId, null);
+        }
+
+        // Fresh scan: no cross-request cache, so changes by other users are seen.
+        // Only matched issues require expensive chat and viewpoint reads.
+        public Task<PilotIssueReadResult> LoadForTopicsAsync(Guid modelId, ISet<Guid> topicGuids)
+        {
+            if (topicGuids == null || topicGuids.Count == 0)
+                return LoadCoreAsync(modelId, null);
+            return LoadCoreAsync(modelId, topicGuids);
+        }
+
+        private async Task<PilotIssueReadResult> LoadCoreAsync(Guid modelId, ISet<Guid> topicGuids)
         {
             var model = await _objectLoader.LoadAsync(modelId).ConfigureAwait(false);
             var result = new PilotIssueReadResult
@@ -108,6 +122,29 @@ namespace PilotBcfExchange.Services
                     var issueObject = await _objectLoader.LoadAsync(child.Key).ConfigureAwait(false);
                     if (issueObject.ObjectStateInfo.State != ObjectState.Alive)
                         continue;
+                    if (topicGuids != null && !topicGuids.Contains(issueObject.Id))
+                    {
+                        // Skip only if the authoritative private metadata proves
+                        // that this issue is unrelated. Legacy records without a
+                        // usable Topic GUID still need full comment inspection.
+                        var stored = Convert.ToString(GetAttribute(issueObject, BcfRoundtripMetadata.AttributeName));
+                        if (!string.IsNullOrWhiteSpace(stored) &&
+                            stored.Contains("BCF Viewpoint Metadata v1"))
+                        {
+                            var match = BcfTopicGuidRegex.Match(stored);
+                            Guid storedTopicGuid;
+                            if (match.Success && Guid.TryParse(match.Groups["guid"].Value, out storedTopicGuid) &&
+                                !topicGuids.Contains(storedTopicGuid))
+                                continue;
+                        }
+                        else if (issueObject.Type != null && issueObject.Type.Name == "bim_modelIssue" &&
+                                 string.IsNullOrWhiteSpace(stored))
+                        {
+                            // A native Pilot remark can match by its object ID only;
+                            // legacy imports without the private attribute may have
+                            // a Topic GUID in comments, so inspect those below.
+                        }
+                    }
 
                     try
                     {
@@ -116,7 +153,8 @@ namespace PilotBcfExchange.Services
                             issueType,
                             viewPointType,
                             ownerModelPartId,
-                            rawModelPartTransformation).ConfigureAwait(false);
+                            rawModelPartTransformation,
+                            topicGuids == null).ConfigureAwait(false);
                         result.Issues.Add(issue);
                     }
                     catch (Exception ex)
@@ -197,13 +235,14 @@ namespace PilotBcfExchange.Services
             IType issueType,
             IType viewPointType,
             Guid modelPartId,
-            string rawModelPartTransformation)
+            string rawModelPartTransformation,
+            bool loadViewPoint)
         {
             var title = FirstAttribute(source, "description", "text", "name", "annotation");
             if (string.IsNullOrWhiteSpace(title))
                 title = string.IsNullOrWhiteSpace(source.DisplayName) ? "Замечание " + source.Id : source.DisplayName;
 
-            var description = FirstAttribute(source, "annotation", "description", "text", "name");
+            var description = FirstAttribute(source, "annotation");
 
             var issue = new PilotIssueData
             {
@@ -229,11 +268,20 @@ namespace PilotBcfExchange.Services
             if (BcfRoundtripMetadata.TryRead(rawMetadata, issue))
             {
                 issue.MetadataStorageLocation = "атрибут bim_modelIssue." + BcfRoundtripMetadata.AttributeName;
+                // If this configuration has a real annotation field, it remains
+                // authoritative. Otherwise the current description is the private
+                // BCF Pilot Description, not the last incoming BCF baseline.
+                if (source.Type != null && source.Type.Attributes != null &&
+                    source.Type.Attributes.Any(x => x.Name == "annotation"))
+                    issue.LocalDescription = Convert.ToString(GetAttribute(source, "annotation")) ?? string.Empty;
+                issue.Description = issue.LocalDescription;
             }
             else
             {
                 issue.SourceBcfTopicGuid = FindSourceBcfTopicGuid(issue.Comments);
                 BcfRoundtripMetadata.Read(issue.Comments, issue);
+                if (issue.SourceBcfTopicGuid != Guid.Empty && issue.SourceBcfDescription != null)
+                    issue.LocalDescription = issue.SourceBcfDescription;
             }
             if (issue.SourceBcfTopicGuid != Guid.Empty &&
                 string.Equals(issue.Description, issue.Title, StringComparison.Ordinal))
@@ -276,7 +324,8 @@ namespace PilotBcfExchange.Services
                 if (issue.BcfCommentIdsByPilotMessageId.TryGetValue(comment.PilotMessageId, out originalBcfId))
                     comment.Id = originalBcfId;
             }
-            await LoadViewPointAsync(source, viewPointType, issue).ConfigureAwait(false);
+            if (loadViewPoint)
+                await LoadViewPointAsync(source, viewPointType, issue).ConfigureAwait(false);
 
             return issue;
         }

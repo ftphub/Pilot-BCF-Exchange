@@ -201,7 +201,7 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
-            <TextBlock Text="Экспорт замечаний Pilot-BIM в BCF 2.1" FontSize="21" FontWeight="SemiBold" />
+            <TextBlock Text="Экспорт замечаний Pilot-BIM в BCF 2.1 / 3.0" FontSize="21" FontWeight="SemiBold" />
             <DockPanel Margin="0,4,0,0">
                 <TextBlock x:Name="VersionText" DockPanel.Dock="Left"
                            Text="Версия плагина"
@@ -212,7 +212,24 @@
                           HorizontalAlignment="Right"
                           Checked="OnThemeToggleChanged" Unchecked="OnThemeToggleChanged" />
             </DockPanel>
-            <TextBlock Text="Разработчик: kartashov_ma   •   BCF XML 2.1" Margin="0,2,0,0" FontSize="11" Foreground="{DynamicResource UiMutedTextBrush}" />
+            <TextBlock Text="Разработчик: kartashov_ma   •   BCF XML 2.1 / 3.0" Margin="0,2,0,0" FontSize="11" Foreground="{DynamicResource UiMutedTextBrush}" />
+            <StackPanel Orientation="Horizontal" Margin="0,9,0,0" VerticalAlignment="Center">
+                <TextBlock Text="Формат экспорта:" Foreground="{DynamicResource UiMutedTextBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <RadioButton x:Name="Format21Radio" GroupName="ExportFormat" Content="BCF 2.1" IsChecked="True"
+                             Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center" Margin="0,0,20,0"
+                             ToolTip="Совместимость с BCFier for Renga и проверенным обменом Pilot BCF Exchange." />
+                <RadioButton x:Name="Format30Radio" GroupName="ExportFormat" Content="BCF 3.0 (экспериментально)"
+                             Foreground="{DynamicResource UiTextBrush}" VerticalAlignment="Center"
+                             ToolTip="BCF XML 3.0 (файл, не REST API). Потребуется BCF-клиент с поддержкой 3.0." />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
+                <TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="0,0,9,0" Foreground="{DynamicResource UiMutedTextBrush}" />
+                <TextBox x:Name="FilterTextBox" Width="360" MinHeight="29" Padding="8,4"
+                         VerticalContentAlignment="Center" TextChanged="OnFilterChanged"
+                         ToolTip="Поиск по названиям, состоянию и другим данным. Галочки в скрытых строках сохраняются; общее число выбранных строк отображается ниже." />
+                <TextBlock Text="  ·  Фильтр применяется без запроса к серверу" FontSize="11"
+                           VerticalAlignment="Center" Foreground="{DynamicResource UiMutedTextBrush}" />
+            </StackPanel>
         </StackPanel>
 
         <DataGrid Background="{DynamicResource UiPanelBackground}"
@@ -258,16 +275,22 @@
                 <Button Content="Снять выбор" Click="OnClearSelection" Padding="12,5" Margin="0,0,6,6"  ToolTip="Снимает все галочки экспорта. Замечания Pilot при этом не изменяются." />
                 <Button Content="Обновить" Click="OnRefresh" Padding="12,5" Margin="0,0,6,6"  ToolTip="Повторно загружает список замечаний из Pilot-BIM. Текущий выбор экспорта&#10;будет сброшен." />
                 <Button x:Name="DetailsButton" Content="Все столбцы" Click="OnToggleDetails" Padding="12,5" Margin="0,0,6,6"  ToolTip="Показывает дополнительные столбцы: тип, статус и ответственного. Повторное&#10;нажатие скрывает их." />
-                <Button Content="Диагностика выбранных" Click="OnDiagnostics" Padding="12,5" Margin="0,0,6,6"  ToolTip="Сохраняет TXT-отчёт для отмеченных замечаний: атрибуты Pilot, IFC GUID,&#10;камера и технические метаданные BCF. Ничего не изменяет в базе." />
-                <Button x:Name="DeleteButton" Style="{StaticResource DangerActionButton}" Content="Удалить выбранные" Click="OnDeleteSelected" Padding="12,5" Margin="0,0,6,6"  ToolTip="ОПАСНО: после отдельного подтверждения перемещает выбранные замечания в&#10;корзину Pilot. Это удаление объектов, а не изменение статуса." />
-                <Button Content="Очистить некорректные" Click="OnCleanupInvalidImports" Padding="12,5" Margin="0,0,6,6"  ToolTip="ОПАСНО: проверяет только отмеченные замечания и после подтверждения удаляет&#10;неполные BIM-замечания без placement и/или bim_viewPoint. Использовать после&#10;проверки." />
+                <!-- RC3: restore the visible commands from tested 1.2.9.6 FIX3 UI.
+                     They must not be nested inside a WPF Expander: in Pilot BIM
+                     the expander content was inaccessible in the production UI. -->
+                <Button Content="Диагностика выбранных" Click="OnDiagnostics" Padding="12,5" Margin="0,0,6,6"
+                        ToolTip="Сохраняет диагностику отмеченных замечаний без изменения базы Pilot." />
+                <Button x:Name="DeleteButton" Style="{StaticResource DangerActionButton}" Content="Удалить выбранные" Click="OnDeleteSelected" Padding="12,5" Margin="0,0,6,6"
+                        ToolTip="ОПАСНО: после подтверждения перемещает только отмеченные замечания в корзину Pilot." />
+                <Button Content="Очистить некорректные" Click="OnCleanupInvalidImports" Padding="12,5" Margin="0,0,6,6"
+                        ToolTip="ОПАСНО: проверяет отмеченные замечания и удаляет только подтверждённые неполные BIM-записи." />
             </WrapPanel>
             <Grid Grid.Row="1" Margin="0,4,0,0">
                 <TextBlock x:Name="SelectedCountText" HorizontalAlignment="Left" VerticalAlignment="Center"
                            Text="Выбрано: 0" Foreground="{DynamicResource UiMutedTextBrush}" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="ImportButton" Content="Импортировать BCF" Click="OnImport" Padding="16,6" Margin="0,0,8,0"  ToolTip="Открывает файл .bcf/.bcfzip (BCF XML 2.1) и окно проверки перед созданием&#10;или синхронизацией замечаний." />
-                <Button x:Name="ExportButton" Style="{StaticResource PrimaryActionButton}" Content="Экспортировать BCF" Click="OnExport" Padding="16,6" Margin="0,0,8,0" IsDefault="True"  ToolTip="Создаёт BCF XML 2.1 из замечаний с галочками «Экспорт»; файл можно открыть в&#10;совместимом BCF-клиенте." />
+                <Button x:Name="ImportButton" Content="Импортировать BCF" Click="OnImport" Padding="16,6" Margin="0,0,8,0"  ToolTip="Открывает файл .bcf/.bcfzip (BCF XML 2.1 / 3.0) и окно проверки перед созданием&#10;или синхронизацией замечаний." />
+                <Button x:Name="ExportButton" Style="{StaticResource PrimaryActionButton}" Content="Экспортировать BCF" Click="OnExport" Padding="16,6" Margin="0,0,8,0" IsDefault="True"  ToolTip="Создаёт BCF XML 2.1 / 3.0 из замечаний с галочками «Экспорт»; файл можно открыть в&#10;совместимом BCF-клиенте." />
                 <Button Content="Закрыть" Click="OnClose" Padding="16,6" IsCancel="True"  ToolTip="Закрывает текущее окно Pilot BCF Exchange. Замечания не удаляются и не изменяются." />
                 </StackPanel>
             </Grid>

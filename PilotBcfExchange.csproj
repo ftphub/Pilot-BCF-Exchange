@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -31,13 +31,38 @@
     <PlatformTarget>x64</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
   </PropertyGroup>
+  <!-- SDK references are resolved at MSBuild project evaluation time so that
+       Visual Studio Build/Rebuild works directly, without invoking build-release.cmd.
+       Prefer the paired SDK DLLs shipped under extensions\bim: BIM Viewer 26.19
+       was built against its local Ascon.Pilot.SDK 26.16, not necessarily the
+       independent SDK version installed in the application's root directory.
+       Override /p:PilotBimDir=... or /p:PilotSdkPath=... /p:PilotBimSdkPath=...
+       for nonstandard installations. No vendor binaries are redistributed. -->
+  <PropertyGroup>
+    <PilotBimDir Condition="'$(PilotBimDir)' == '' and '$(PILOT_BIM_DIR)' != ''">$(PILOT_BIM_DIR)</PilotBimDir>
+    <PilotBimDir Condition="'$(PilotBimDir)' == '' and Exists('$(ProgramW6432)\ASCON\Pilot-BIM\extensions\bim\Ascon.Pilot.Bim.SDK.dll')">$(ProgramW6432)\ASCON\Pilot-BIM</PilotBimDir>
+    <PilotBimDir Condition="'$(PilotBimDir)' == '' and Exists('$(ProgramFiles)\ASCON\Pilot-BIM\extensions\bim\Ascon.Pilot.Bim.SDK.dll')">$(ProgramFiles)\ASCON\Pilot-BIM</PilotBimDir>
+    <PilotBimDir Condition="'$(PilotBimDir)' == '' and Exists('C:\Program Files\ASCON\Pilot-BIM\extensions\bim\Ascon.Pilot.Bim.SDK.dll')">C:\Program Files\ASCON\Pilot-BIM</PilotBimDir>
+    <PilotSdkPath Condition="'$(PilotSdkPath)' == '' and Exists('$(PilotBimDir)\extensions\bim\Ascon.Pilot.SDK.dll')">$(PilotBimDir)\extensions\bim\Ascon.Pilot.SDK.dll</PilotSdkPath>
+    <PilotBimSdkPath Condition="'$(PilotBimSdkPath)' == '' and Exists('$(PilotBimDir)\extensions\bim\Ascon.Pilot.Bim.SDK.dll')">$(PilotBimDir)\extensions\bim\Ascon.Pilot.Bim.SDK.dll</PilotBimSdkPath>
+    <PilotSdkPath Condition="'$(PilotSdkPath)' == '' and Exists('$(MSBuildProjectDirectory)\References\Ascon.Pilot.SDK.dll')">$(MSBuildProjectDirectory)\References\Ascon.Pilot.SDK.dll</PilotSdkPath>
+    <PilotBimSdkPath Condition="'$(PilotBimSdkPath)' == '' and Exists('$(MSBuildProjectDirectory)\References\Ascon.Pilot.Bim.SDK.dll')">$(MSBuildProjectDirectory)\References\Ascon.Pilot.Bim.SDK.dll</PilotBimSdkPath>
+  </PropertyGroup>
+  <Target Name="CheckPilotSdkReferences" BeforeTargets="ResolveReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(PilotSdkPath)' == '' or !Exists('$(PilotSdkPath)')"
+           Text="Pilot SDK missing: Ascon.Pilot.SDK.dll. Install Pilot-BIM 26.19 or set MSBuild property PilotBimDir to its installation folder." />
+    <Error Condition="'$(PilotBimSdkPath)' == '' or !Exists('$(PilotBimSdkPath)')"
+           Text="Pilot BIM SDK missing: Ascon.Pilot.Bim.SDK.dll. Install Pilot-BIM 26.19 or set MSBuild property PilotBimDir to its installation folder." />
+    <Message Importance="high" Text="Pilot SDK: $(PilotSdkPath)" />
+    <Message Importance="high" Text="Pilot BIM SDK: $(PilotBimSdkPath)" />
+  </Target>
   <ItemGroup>
     <Reference Include="Ascon.Pilot.Bim.SDK">
-      <HintPath>References\Ascon.Pilot.Bim.SDK.dll</HintPath>
+      <HintPath>$(PilotBimSdkPath)</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Ascon.Pilot.SDK">
-      <HintPath>References\Ascon.Pilot.SDK.dll</HintPath>
+      <HintPath>$(PilotSdkPath)</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Microsoft.CSharp" />
@@ -69,6 +94,7 @@
     <Compile Include="Plugin\BcfToolbarController.cs" />
     <Compile Include="Plugin\PilotBcfExchangePlugin.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Services\BcfXmlVersion.cs" />
     <Compile Include="Services\BcfExportService.cs" />
     <Compile Include="Services\BcfImportReader.cs" />
     <Compile Include="Services\BcfImportResolver.cs" />

@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
 using System.Windows;
+using System.Windows.Data;
 using PilotBcfExchange.Models;
 using PilotBcfExchange.Services;
 
@@ -13,6 +14,7 @@ namespace PilotBcfExchange.UI
     {
         private readonly PilotIssueImportService _importService;
         private bool _isBusy;
+        public bool HasWriteAttempt { get; private set; }
         private bool _showDetails;
 
         internal ImportWindow(IEnumerable<BcfImportTopic> topics, PilotIssueImportService importService)
@@ -21,8 +23,8 @@ namespace PilotBcfExchange.UI
             // Используем версию фактически загруженной DLL, а не текстовый номер окна.
             var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
             var versionText = version == null ? "не определена" : version.ToString();
-            VersionText.Text = "Версия плагина: " + versionText + "  •  FIX3 UI";
-            Title = "Pilot BCF Exchange " + versionText + " (FIX3 UI)" + " — импорт";
+            VersionText.Text = "Версия плагина: " + versionText + "  •  BCF XML 2.1 / 3.0";
+            Title = "Pilot BCF Exchange " + versionText + " — импорт";
             DarkThemeToggle.IsChecked = ThemeHelper.IsDark();
             ThemeHelper.Apply(this, DarkThemeToggle.IsChecked == true, false);
 
@@ -40,15 +42,48 @@ namespace PilotBcfExchange.UI
                 ", изменённых: " + Rows.Count(x => x.Topic.ChangeState == BcfImportChangeState.Changed) +
                 ", конфликтов: " + Rows.Count(x => x.Topic.ChangeState == BcfImportChangeState.Conflict) +
                 ", без изменений: " + Rows.Count(x => x.Topic.ChangeState == BcfImportChangeState.Unchanged) +
-                ", требуется сверка: " + Rows.Count(x => x.Topic.ChangeState == BcfImportChangeState.Unknown) + ".";
+                ", требуется сверка: " + Rows.Count(x => x.Topic.ChangeState == BcfImportChangeState.Unknown) + "." +
+                (Rows.Any(x => !x.Topic.DuplicateDetected && !x.Topic.ObjectMatched)
+                    ? " BCF без IFC-привязки доступны только для просмотра; создание запрещено."
+                    : string.Empty);
         }
 
         public ObservableCollection<BcfImportRow> Rows { get; private set; }
 
+
+        private void OnFilterChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            if (Rows == null) return;
+            var text = (FilterTextBox.Text ?? string.Empty).Trim();
+            var view = CollectionViewSource.GetDefaultView(Rows);
+            if (view == null) return;
+            view.Filter = item =>
+            {
+                var row = item as BcfImportRow;
+                return row != null && (text.Length == 0 ||
+                    ContainsText(row.Title, text) || ContainsText(row.ChangeStateText, text) ||
+                    ContainsText(row.ChangeSummary, text) || ContainsText(row.Match, text) ||
+                    ContainsText(row.IfcGuid, text) || ContainsText(row.AssignedTo, text));
+            };
+            view.Refresh();
+            UpdateSelectionSummary();
+        }
+
+        private static bool ContainsText(string value, string fragment)
+        {
+            return !string.IsNullOrEmpty(value) &&
+                value.IndexOf(fragment, StringComparison.CurrentCultureIgnoreCase) >= 0;
+        }
+
+        private IEnumerable<BcfImportRow> VisibleRows()
+        {
+            return TopicsGrid.Items.Cast<object>().OfType<BcfImportRow>();
+        }
+
         private void OnToggleDetails(object sender, RoutedEventArgs e)
         {
             _showDetails = !_showDetails;
-            foreach (var index in new[] { 6, 7, 8, 12 })
+            foreach (var index in new[] { 6, 7, 8, 9, 10, 12 })
                 TopicsGrid.Columns[index].Visibility = _showDetails ? Visibility.Visible : Visibility.Collapsed;
             DetailsButton.Content = _showDetails ? "Основные столбцы" : "Все столбцы";
             DetailsButton.ToolTip = _showDetails
@@ -66,24 +101,25 @@ namespace PilotBcfExchange.UI
         {
             SelectedCountText.Text = "На создание: " + Rows.Count(x => x.IsSelected) +
                 ", комментарии: " + Rows.Count(x => x.IsUpdateSelected) +
-                ", текст: " + Rows.Count(x => x.IsTextSelected) + " из " + Rows.Count;
+                ", текст: " + Rows.Count(x => x.IsTextSelected) + " из " + Rows.Count +
+                " · показано: " + VisibleRows().Count();
         }
 
         private void OnSelectMatched(object sender, RoutedEventArgs e)
         {
-            foreach (var row in Rows)
+            foreach (var row in VisibleRows())
                 row.IsSelected = row.Topic.ObjectMatched && !row.Topic.DuplicateDetected;
         }
 
         private void OnSelectUpdates(object sender, RoutedEventArgs e)
         {
-            foreach (var row in Rows)
+            foreach (var row in VisibleRows())
                 row.IsUpdateSelected = row.CanUpdateComments;
         }
 
         private void OnSelectTextUpdates(object sender, RoutedEventArgs e)
         {
-            foreach (var row in Rows) row.IsTextSelected = row.CanUpdateText;
+            foreach (var row in VisibleRows()) row.IsTextSelected = row.CanUpdateText;
         }
 
         private void OnCompareSelected(object sender, RoutedEventArgs e)
@@ -116,26 +152,31 @@ namespace PilotBcfExchange.UI
             var selected = Rows.Where(x => x.IsSelected).Select(x => x.Topic).ToList();
             if (selected.Count == 0)
             {
-                MessageBox.Show("Выберите хотя бы одно замечание.", "Pilot BCF Exchange", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(
+                    "Нет замечаний, доступных для безопасного создания.\n\n" +
+                    "BCF без подтверждённой IFC-привязки можно просмотреть и сравнить, " +
+                    "но создавать в BIM-модели нельзя: Pilot-BIM 26.19 может аварийно завершить " +
+                    "обновление таких замечаний.",
+                    "Pilot BCF Exchange — безопасный импорт",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            var unmatched = selected.Count(x => !x.ObjectMatched);
-            if (unmatched > 0)
+            if (selected.Any(x => !x.ObjectMatched || x.PilotElementId == Guid.Empty ||
+                                  x.RemarksFolderId == Guid.Empty || x.DuplicateDetected))
             {
-                var answer = MessageBox.Show(
-                    "У выбранных замечаний без найденного IFC-объекта: " + unmatched + ".\n" +
-                    "Они будут созданы без привязки к BIM-элементу в первой доступной папке замечаний. Продолжить?",
-                    "Pilot BCF Exchange",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
-                if (answer != MessageBoxResult.Yes)
-                    return;
+                MessageBox.Show(
+                    "Импорт отменён: в выбранных строках есть замечания без подтверждённой " +
+                    "BIM-привязки или уже импортированные Topic. Данные Pilot не изменены.",
+                    "Pilot BCF Exchange — защита базы",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
             }
 
             SetBusy(true, "Создание замечаний Pilot...");
             try
             {
+                HasWriteAttempt = true;
                 var result = await _importService.ImportAsync(selected);
                 var summary = new StringBuilder();
                 summary.AppendLine("Импорт BCF завершён.");
@@ -157,7 +198,9 @@ namespace PilotBcfExchange.UI
                         summary.AppendLine("• " + warning);
                 }
 
-                StatusText.Text = "Импортировано замечаний: " + result.ImportedTopics + ".";
+                StatusText.Text = "Создано: " + result.ImportedTopics +
+                    ", пропущено: " + result.SkippedTopics +
+                    ", ошибок: " + result.FailedTopics + ".";
                 MessageBox.Show(summary.ToString(), "Pilot BCF Exchange", MessageBoxButton.OK,
                     result.FailedTopics == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
             }
@@ -197,6 +240,7 @@ namespace PilotBcfExchange.UI
             SetBusy(true, "Добавление новых BCF-комментариев...");
             try
             {
+                HasWriteAttempt = true;
                 var result = await _importService.AppendNewCommentsAsync(selected);
                 var message = "Добавлено комментариев: " + result.AddedComments +
                     "\nЗатронуто замечаний: " + result.UpdatedTopics +
@@ -253,6 +297,7 @@ namespace PilotBcfExchange.UI
             SetBusy(true, "Обновление названий и описаний...");
             try
             {
+                HasWriteAttempt = true;
                 var result = await _importService.UpdateTextAsync(selected);
                 var message = "Обновлено замечаний: " + result.UpdatedTopics +
                     "\nПодтверждено изменений названия: " + result.TitleBaselinesUpdated +
@@ -320,6 +365,7 @@ namespace PilotBcfExchange.UI
             SetBusy(true, "Проверка актуальности и разрешение текстовых конфликтов...");
             try
             {
+                HasWriteAttempt = true;
                 var result = await _importService.ResolveTextAsync(request);
                 MessageBox.Show("Обновлено замечаний: " + result.UpdatedTopics +
                     "\nНазвание: принято BCF — " + result.TitleAccepted + ", оставлено Pilot — " + result.TitleKept +

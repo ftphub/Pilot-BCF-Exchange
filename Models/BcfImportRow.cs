@@ -23,7 +23,9 @@ namespace PilotBcfExchange.Models
             {
                 // В 1.2.9.0 существующие Topic показываются только для анализа.
                 // Их нельзя отправить на создание или принять за доступные к обновлению.
-                if (Topic.DuplicateDetected && value)
+                // Never allow an unbound BIM remark to be created. The 26.19
+                // RemarksViewModel crashes on records without a valid BIM link.
+                if (!CanCreate && value)
                 {
                     _isSelected = false;
                     OnPropertyChanged("IsSelected");
@@ -60,6 +62,9 @@ namespace PilotBcfExchange.Models
             }
         }
 
+        public bool CanCreate { get { return !Topic.DuplicateDetected && Topic.ObjectMatched &&
+                                              Topic.PilotElementId != System.Guid.Empty &&
+                                              Topic.RemarksFolderId != System.Guid.Empty; } }
         public bool CanUpdateText { get { return Topic.DuplicateDetected && Topic.CanUpdateText; } }
         public bool CanUpdateComments { get { return Topic.DuplicateDetected && Topic.CanUpdateComments; } }
         public string Title { get { return Topic.Title; } }

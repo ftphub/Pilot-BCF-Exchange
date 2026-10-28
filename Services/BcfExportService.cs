@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -34,7 +34,8 @@ namespace PilotBcfExchange.Services
             string projectName,
             IEnumerable<PilotIssueData> issues,
             IDictionary<Guid, byte[]> focusedSnapshots,
-            byte[] currentSnapshot)
+            byte[] currentSnapshot,
+            BcfXmlVersion format = BcfXmlVersion.V21)
         {
             var result = new BcfExportResult();
             var selectedIssues = issues.ToList();
@@ -45,8 +46,10 @@ namespace PilotBcfExchange.Services
 
             using (var archive = ZipFile.Open(filePath, ZipArchiveMode.Create))
             {
-                AddXml(archive, "bcf.version", CreateVersionDocument());
-                AddXml(archive, "project.bcfp", CreateProjectDocument(projectId, projectName));
+                AddXml(archive, "bcf.version", CreateVersionDocument(format));
+                AddXml(archive, "project.bcfp", CreateProjectDocument(projectId, projectName, format));
+                if (format == BcfXmlVersion.V30)
+                    AddXml(archive, "extensions.xml", CreateExtensionsDocument(selectedIssues));
 
                 for (var index = 0; index < selectedIssues.Count; index++)
                 {
@@ -54,6 +57,9 @@ namespace PilotBcfExchange.Services
                     var topicGuid = issue.SourceBcfTopicGuid != Guid.Empty ? issue.SourceBcfTopicGuid : issue.Id;
                     // Имя папки в BCF 2.1 должно совпадать с идентификатором Topic.
                     var topicFolder = topicGuid.ToString("D").ToLowerInvariant();
+                    // BCF 3.0 encoding guidance asks for explicit folder entries.
+                    if (format == BcfXmlVersion.V30)
+                        archive.CreateEntry(topicFolder + "/");
                     var viewPointId = Guid.NewGuid();
                     var ifcGuids = issue.OriginalSelectionIfcGuids
                         .Where(IfcGuidConverter.IsIfcGuid).Distinct().ToList();
@@ -176,17 +182,24 @@ namespace PilotBcfExchange.Services
                         }
                     }
 
+                    // In BCF 3.0 a viewpoint XML MUST carry a camera. Do not emit an
+                    // invalid .bcfv just because the Pilot remark has no camera.
+                    var canWriteViewpoint = format == BcfXmlVersion.V21 || camera != null;
+                    if (format == BcfXmlVersion.V30 && !canWriteViewpoint)
+                        result.Warnings.Add("«" + issue.Title + "»: в BCF 3.0 вид пропущен, так как камера отсутствует; текст и комментарии экспортированы.");
                     AddXml(
                         archive,
                         topicFolder + "/markup.bcf",
-                        CreateMarkupDocument(issue, index, viewPointId, snapshot == null ? null : snapshot.FileName));
-                    AddXml(
-                        archive,
-                        topicFolder + "/viewpoint.bcfv",
-                        CreateViewpointDocument(ifcGuids, issue.HiddenIfcGuids,
-                            issue.SourceAuthoringToolIds,
-                            issue.HasSourceBcfVisibility ? issue.SourceDefaultVisibility : true,
-                            camera, focusSelectionFallback));
+                        CreateMarkupDocument(issue, index, viewPointId,
+                            snapshot == null ? null : snapshot.FileName, format, canWriteViewpoint));
+                    if (canWriteViewpoint)
+                        AddXml(
+                            archive,
+                            topicFolder + "/viewpoint.bcfv",
+                            CreateViewpointDocument(ifcGuids, issue.HiddenIfcGuids,
+                                issue.SourceAuthoringToolIds,
+                                issue.HasSourceBcfVisibility ? issue.SourceDefaultVisibility : true,
+                                camera, focusSelectionFallback, viewPointId, format));
 
                     if (snapshot != null && snapshot.Bytes != null)
                         AddBytes(archive, topicFolder + "/" + snapshot.FileName, snapshot.Bytes);
@@ -200,74 +213,136 @@ namespace PilotBcfExchange.Services
             return result;
         }
 
-        private static XDocument CreateVersionDocument()
+        private static XDocument CreateVersionDocument(BcfXmlVersion format)
         {
-            return new XDocument(
-                new XDeclaration("1.0", "utf-8", null),
-                AddSchemaNamespaces(new XElement("Version",
-                    new XAttribute("VersionId", "2.1"),
-                    new XElement("DetailedVersion", "2.1"))));
+            var v = format == BcfXmlVersion.V30 ? "3.0" : "2.1";
+            var root = new XElement("Version", new XAttribute("VersionId", v));
+            if (format == BcfXmlVersion.V21)
+                root.Add(new XElement("DetailedVersion", "2.1"));
+            return new XDocument(new XDeclaration("1.0", "utf-8", null), AddSchemaNamespaces(root));
         }
 
-        private static XDocument CreateProjectDocument(Guid projectId, string projectName)
+        private static XDocument CreateProjectDocument(Guid projectId, string projectName, BcfXmlVersion format)
         {
-            return new XDocument(
-                new XDeclaration("1.0", "utf-8", null),
+            var name = string.IsNullOrWhiteSpace(projectName) ? "Pilot BIM model" : projectName;
+            if (format == BcfXmlVersion.V30)
+                return new XDocument(new XDeclaration("1.0", "utf-8", null),
+                    new XElement("ProjectInfo",
+                        new XElement("Project", new XAttribute("ProjectId", projectId.ToString("D").ToLowerInvariant()),
+                            new XElement("Name", name))));
+            return new XDocument(new XDeclaration("1.0", "utf-8", null),
                 AddSchemaNamespaces(new XElement("ProjectExtension",
                     new XElement("Project",
                         new XAttribute("ProjectId", projectId.ToString("D")),
-                        new XElement("Name", string.IsNullOrWhiteSpace(projectName) ? "Pilot BIM model" : projectName)),
+                        new XElement("Name", name)),
                     new XElement("ExtensionSchema"))));
         }
 
-        private static XDocument CreateMarkupDocument(PilotIssueData issue, int index, Guid viewPointId, string snapshotFileName)
+        private static XDocument CreateExtensionsDocument(IList<PilotIssueData> issues)
+        {
+            // BCF 3.0 lists actual values that occur in the exported topics.
+            var types = issues.Select(x => SafeBcfType(x.TypeTitle)).Distinct().OrderBy(x => x);
+            var statuses = issues.Select(x => SafeBcfStatus(x.Status)).Distinct().OrderBy(x => x);
+            var root = new XElement("Extensions",
+                new XElement("TopicTypes", types.Select(x => new XElement("TopicType", x))),
+                new XElement("TopicStatuses", statuses.Select(x => new XElement("TopicStatus", x))));
+            return new XDocument(new XDeclaration("1.0", "utf-8", null), root);
+        }
+
+        private static string SafeBcfType(string type)
+        {
+            return string.IsNullOrWhiteSpace(type) ? "Issue" : type.Trim();
+        }
+
+        private static string SafeBcfStatus(string status)
+        {
+            return string.IsNullOrWhiteSpace(status) ? "NotSpecified" : status.Trim();
+        }
+
+        private static XDocument CreateMarkupDocument(PilotIssueData issue, int index,
+            Guid viewPointId, string snapshotFileName, BcfXmlVersion format, bool includeViewpoint)
         {
             var now = DateTime.Now;
-            var root = new XElement("Markup",
-                new XElement("Header",
-                    new XElement("File",
-                        new XElement("Date", DateText(now)))));
+            XElement root;
+            if (format == BcfXmlVersion.V30)
+                root = new XElement("Markup");
+            else
+                root = new XElement("Markup",
+                    new XElement("Header", new XElement("File", new XElement("Date", DateText(now)))));
 
             var topicGuid = issue.SourceBcfTopicGuid != Guid.Empty ? issue.SourceBcfTopicGuid : issue.Id;
-            var topic = new XElement("Topic", new XAttribute("Guid", topicGuid.ToString("D")));
-            if (!string.IsNullOrWhiteSpace(issue.TypeTitle))
-                topic.Add(new XAttribute("TopicType", issue.TypeTitle));
-            if (!string.IsNullOrWhiteSpace(issue.Status))
-                topic.Add(new XAttribute("TopicStatus", issue.Status));
+            var topic = new XElement("Topic", new XAttribute("Guid", topicGuid.ToString("D").ToLowerInvariant()));
+            if (format == BcfXmlVersion.V30)
+            {
+                topic.Add(new XAttribute("TopicType", SafeBcfType(issue.TypeTitle)));
+                topic.Add(new XAttribute("TopicStatus", SafeBcfStatus(issue.Status)));
+            }
+            else
+            {
+                if (!string.IsNullOrWhiteSpace(issue.TypeTitle))
+                    topic.Add(new XAttribute("TopicType", issue.TypeTitle));
+                if (!string.IsNullOrWhiteSpace(issue.Status))
+                    topic.Add(new XAttribute("TopicStatus", issue.Status));
+            }
 
-            topic.Add(new XElement("Title", issue.Title ?? "Замечание"));
+            topic.Add(new XElement("Title", string.IsNullOrWhiteSpace(issue.Title) ? "Замечание" : issue.Title));
             topic.Add(new XElement("Index", index));
             topic.Add(new XElement("CreationDate", DateText(issue.CreationDate)));
-            if (!string.IsNullOrWhiteSpace(issue.CreationAuthor))
-                topic.Add(new XElement("CreationAuthor", issue.CreationAuthor));
+            if (format == BcfXmlVersion.V30 || !string.IsNullOrWhiteSpace(issue.CreationAuthor))
+                topic.Add(new XElement("CreationAuthor", string.IsNullOrWhiteSpace(issue.CreationAuthor)
+                    ? "Pilot-BIM" : issue.CreationAuthor));
             if (!string.IsNullOrWhiteSpace(issue.AssignedTo))
                 topic.Add(new XElement("AssignedTo", issue.AssignedTo));
             if (!string.IsNullOrWhiteSpace(issue.Description))
                 topic.Add(new XElement("Description", issue.Description));
-            root.Add(topic);
 
+            // Keep BCF 2.1 element order: Header, Topic, Comment(s), Viewpoints.
+            if (format == BcfXmlVersion.V21)
+                root.Add(topic);
+            XElement commentsContainer = format == BcfXmlVersion.V30 ? new XElement("Comments") : root;
             for (var commentIndex = 0; commentIndex < issue.Comments.Count; commentIndex++)
             {
                 var comment = issue.Comments[commentIndex];
                 var commentElement = new XElement("Comment",
-                    new XAttribute("Guid", comment.Id == Guid.Empty ? Guid.NewGuid().ToString("D") : comment.Id.ToString("D")),
+                    new XAttribute("Guid", (comment.Id == Guid.Empty ? Guid.NewGuid() : comment.Id)
+                        .ToString("D").ToLowerInvariant()),
                     new XElement("Date", DateText(comment.Date)),
-                    new XElement("Author", comment.Author ?? string.Empty),
-                    new XElement("Comment", comment.Text ?? string.Empty));
-
-                if (commentIndex == 0)
-                    commentElement.Add(new XElement("Viewpoint", new XAttribute("Guid", viewPointId.ToString("D"))));
-                root.Add(commentElement);
+                    new XElement("Author", format == BcfXmlVersion.V30 && string.IsNullOrWhiteSpace(comment.Author)
+                        ? "Pilot-BIM" : (comment.Author ?? string.Empty)));
+                if (format == BcfXmlVersion.V21 || !string.IsNullOrWhiteSpace(comment.Text))
+                    commentElement.Add(new XElement("Comment", comment.Text ?? string.Empty));
+                if (includeViewpoint && commentIndex == 0)
+                    commentElement.Add(new XElement("Viewpoint",
+                        new XAttribute("Guid", viewPointId.ToString("D").ToLowerInvariant())));
+                commentsContainer.Add(commentElement);
             }
 
-            var viewpoints = new XElement("Viewpoints",
-                new XAttribute("Guid", viewPointId.ToString("D")),
-                new XElement("Viewpoint", "viewpoint.bcfv"));
-            if (!string.IsNullOrWhiteSpace(snapshotFileName))
-                viewpoints.Add(new XElement("Snapshot", snapshotFileName));
-            viewpoints.Add(new XElement("Index", 0));
-            root.Add(viewpoints);
-
+            if (format == BcfXmlVersion.V30)
+            {
+                if (commentsContainer.HasElements)
+                    topic.Add(commentsContainer);
+                if (includeViewpoint)
+                {
+                    var viewpoint = new XElement("ViewPoint",
+                        new XAttribute("Guid", viewPointId.ToString("D").ToLowerInvariant()),
+                        new XElement("Viewpoint", "viewpoint.bcfv"));
+                    if (!string.IsNullOrWhiteSpace(snapshotFileName))
+                        viewpoint.Add(new XElement("Snapshot", snapshotFileName));
+                    viewpoint.Add(new XElement("Index", 0));
+                    topic.Add(new XElement("Viewpoints", viewpoint));
+                }
+                root.Add(topic);
+            }
+            else
+            {
+                var viewpoints = new XElement("Viewpoints",
+                    new XAttribute("Guid", viewPointId.ToString("D")),
+                    new XElement("Viewpoint", "viewpoint.bcfv"));
+                if (!string.IsNullOrWhiteSpace(snapshotFileName))
+                    viewpoints.Add(new XElement("Snapshot", snapshotFileName));
+                viewpoints.Add(new XElement("Index", 0));
+                root.Add(viewpoints);
+            }
             return new XDocument(new XDeclaration("1.0", "utf-8", null), AddSchemaNamespaces(root));
         }
 
@@ -277,7 +352,7 @@ namespace PilotBcfExchange.Services
             IDictionary<string, string> originalAuthoringToolIds,
             bool defaultVisibility,
             BcfCamera camera,
-            bool focusSelectionFallback)
+            bool focusSelectionFallback, Guid viewPointId, BcfXmlVersion format)
         {
             var selection = new XElement("Selection");
             foreach (var ifcGuid in ifcGuids.Distinct())
@@ -309,13 +384,19 @@ namespace PilotBcfExchange.Services
                         new XAttribute("DefaultVisibility", defaultVisibility ? "true" : "false"),
                         exceptions)));
 
+            if (format == BcfXmlVersion.V30)
+                root.SetAttributeValue("Guid", viewPointId.ToString("D").ToLowerInvariant());
+
             if (camera != null)
             {
-                root.Add(new XElement("PerspectiveCamera",
+                var perspective = new XElement("PerspectiveCamera",
                     VectorElement("CameraViewPoint", camera.ViewPointX, camera.ViewPointY, camera.ViewPointZ),
                     VectorElement("CameraDirection", camera.DirectionX, camera.DirectionY, camera.DirectionZ),
                     VectorElement("CameraUpVector", camera.UpX, camera.UpY, camera.UpZ),
-                    new XElement("FieldOfView", Number(camera.FieldOfViewDegrees))));
+                    new XElement("FieldOfView", Number(camera.FieldOfViewDegrees)));
+                if (format == BcfXmlVersion.V30)
+                    perspective.Add(new XElement("AspectRatio", "1.7777777777777777"));
+                root.Add(perspective);
             }
 
             return new XDocument(new XDeclaration("1.0", "utf-8", null), AddSchemaNamespaces(root));

@@ -68,8 +68,8 @@ namespace PilotBcfExchange.Services
                     .FirstOrDefault(supported.Contains);
                 if (changeTitle && titleField == null)
                     throw new InvalidOperationException("Нет редактируемого атрибута заголовка.");
-                if (changeDescription && !supported.Contains("annotation"))
-                    throw new InvalidOperationException("Нет редактируемого атрибута annotation.");
+                // Default Pilot-BIM 26.19 has no annotation field. Description
+                // lives in the private bcf_exchange_metadata attribute instead.
                 if (!supported.Contains(BcfRoundtripMetadata.AttributeName))
                     throw new InvalidOperationException("Нет строкового атрибута BCF-метаданных.");
                 var edit = FindEdit(modifier, source);
@@ -93,7 +93,11 @@ namespace PilotBcfExchange.Services
                     }
                 }
                 if (changeDescription)
-                    builder.SetAttribute("annotation", newDescription ?? string.Empty);
+                {
+                    if (supported.Contains("annotation"))
+                        builder.SetAttribute("annotation", newDescription ?? string.Empty);
+                    metadata = BcfRoundtripMetadata.WithPilotDescription(metadata, newDescription);
+                }
                 builder.SetAttribute(BcfRoundtripMetadata.AttributeName, metadata);
                 modifier.Apply();
             };

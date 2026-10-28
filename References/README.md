@@ -1,10 +1,12 @@
-# Vendor references — do not commit binaries
+# SDK АСКОН — локальные зависимости
 
-For local Windows compilation, place these DLLs from a compatible, legally obtained **official Pilot SDK** into this folder:
+SDK DLL **не входят** в исходники или архив распространения.
 
-- `Ascon.Pilot.SDK.dll`
-- `Ascon.Pilot.Bim.SDK.dll`
+`PilotBcfExchange.csproj` при сборке в Visual Studio автоматически берёт совместимую пару из установленного клиента Pilot-BIM 26.19, каталог `C:\Program Files\ASCON\Pilot-BIM\extensions\bim`:
 
-They are referenced by `..\PilotBcfExchange.csproj` with `<Private>False</Private>`. **Do not upload them to GitHub or include them in a release** without verifying vendor redistribution rights. Do not mix versions from unrelated SDK bundles.
+- `Ascon.Pilot.SDK.dll` (в проверенной установке 26.16.182.0)
+- `Ascon.Pilot.Bim.SDK.dll` (26.19.0.21747)
 
-SDK documentation: https://pilot.ascon.ru/docssdk/
+`build-release.cmd` использует те же ссылки MSBuild и **не копирует SDK** в репозиторий. Для нестандартной установки задайте `PILOT_BIM_DIR` или MSBuild-свойство `PilotBimDir`.
+
+Никогда не заменяйте системные DLL в каталоге установленного Pilot и не выкладывайте их в GitHub.
