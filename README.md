@@ -84,7 +84,7 @@ PilotBcfExchange.sln
 | [Установка и обновление](docs/INSTALL_RU.md) | [Архитектура и разработка](docs/DEVELOPMENT_RU.md) |
 | [Ошибки и диагностика](docs/TROUBLESHOOTING_RU.md) | [Совместимость и ограничения](docs/COMPATIBILITY_RU.md) |
 | [Что нового в 1.3.0](docs/RELEASE_NOTES_1.3.0_RU.md) | [Приёмочные испытания](docs/QA_RELEASE_RU.md) |
-| [История изменений](CHANGELOG.md) | [Публикация релиза на GitHub](docs/GITHUB_RELEASE_RU.md) |
+| [История изменений](CHANGELOG.md) |
 
 ## Совместимость и ограничения
 
